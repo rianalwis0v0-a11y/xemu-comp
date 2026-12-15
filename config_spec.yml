@@ -351,6 +351,10 @@ net:
           default: tcp
 
 sys:
+  cpu_accel:
+    type: enum
+    values: [auto, tcg, whpx]
+    default: auto
   mem_limit:
     type: enum
     values: ['64', '128']
