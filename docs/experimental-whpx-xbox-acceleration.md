@@ -32,6 +32,22 @@ QEMU documents WHPX support on x86-64 Windows starting with Windows 10 version
 2004. Windows 10 build 19045 is newer than that baseline, but the feature still
 has to be enabled in Windows and available to the process.
 
+## Build configuration
+
+The Meson option is named `whpx` and defaults to automatic detection on
+supported hosts. For an existing Meson build directory, explicitly require
+WHPX with:
+
+```powershell
+meson configure build -Dwhpx=enabled
+```
+
+Replace `build` with the actual build-directory path. This intentionally fails
+configuration if the required Windows Hypervisor Platform SDK headers are
+missing. A successful configuration must list WHPX support as enabled in the
+Meson summary. The normal xemu build command is then used; no Xbox CPU-model
+change is required.
+
 ## Launch experiment
 
 Try the normal xemu command line with the accelerator option:
