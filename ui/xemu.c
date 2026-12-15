@@ -1294,27 +1294,54 @@ static bool qemu_accel_option_present(void)
 static void xemu_configure_cpu_accelerator(void)
 {
     const char *accel = NULL;
+    bool ncpuemu_requested = false;
+    int out = 0;
 
-    if (qemu_accel_option_present()) {
-        fprintf(stderr, "CPU accelerator: command-line override\n");
-        return;
+    /*
+     * --ncpuemu means "do not use QEMU's software CPU emulator (TCG)".
+     * The guest CPU still executes, using a hardware virtualization backend.
+     */
+    for (int i = 0; i < gArgc; i++) {
+        if (gArgv[i] && g_str_equal(gArgv[i], "--ncpuemu")) {
+            ncpuemu_requested = true;
+            continue;
+        }
+        gArgv[out++] = gArgv[i];
     }
-
-    switch (g_config.sys.cpu_accel) {
-    case CONFIG_SYS_CPU_ACCEL_TCG:
-        accel = "tcg";
-        break;
-    case CONFIG_SYS_CPU_ACCEL_WHPX:
+    if (ncpuemu_requested) {
+        gArgc = out;
 #ifdef _WIN32
+        if (qemu_accel_option_present()) {
+            fprintf(stderr, "--ncpuemu conflicts with an explicit QEMU -accel/-machine accel= option.\n");
+            exit(EXIT_FAILURE);
+        }
         accel = "whpx,kernel-irqchip=off";
 #else
-        fprintf(stderr, "WHPX CPU acceleration is only available on Windows.\n");
+        fprintf(stderr, "--ncpuemu requires a supported hardware accelerator; WHPX is available only on Windows.\n");
         exit(EXIT_FAILURE);
 #endif
-        break;
-    case CONFIG_SYS_CPU_ACCEL_AUTO:
-    default:
-        return;
+    } else {
+        if (qemu_accel_option_present()) {
+            fprintf(stderr, "CPU accelerator: command-line override\n");
+            return;
+        }
+
+        switch (g_config.sys.cpu_accel) {
+        case CONFIG_SYS_CPU_ACCEL_TCG:
+            accel = "tcg";
+            break;
+        case CONFIG_SYS_CPU_ACCEL_WHPX:
+#ifdef _WIN32
+            accel = "whpx,kernel-irqchip=off";
+#else
+            fprintf(stderr, "WHPX CPU acceleration is only available on Windows.\n");
+            exit(EXIT_FAILURE);
+#endif
+            break;
+        case CONFIG_SYS_CPU_ACCEL_AUTO:
+        default:
+            return;
+        }
     }
 
     char **args = g_new0(char *, gArgc + 3);
@@ -1324,7 +1351,8 @@ static void xemu_configure_cpu_accelerator(void)
     gArgv = args;
     gArgc += 2;
 
-    fprintf(stderr, "CPU accelerator selected by xemu settings: %s\n", accel);
+    fprintf(stderr, "CPU accelerator selected: %s%s\n", accel,
+            ncpuemu_requested ? " (--ncpuemu)" : " (xemu settings)");
 }
 
 static void *qemu_main(void *opaque)
