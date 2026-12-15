@@ -48,24 +48,39 @@ missing. A successful configuration must list WHPX support as enabled in the
 Meson summary. The normal xemu build command is then used; no Xbox CPU-model
 change is required.
 
-## Launch experiment
+## Select the accelerator in xemu
 
-Try the normal xemu command line with the accelerator option:
+The fork now has a persisted setting in `xemu.toml`. Under the `[sys]`
+section, set one of:
 
-```powershell
-xemu.exe -accel whpx
+```toml
+[sys]
+cpu_accel = "auto" # QEMU's normal default (TCG on this build)
 ```
 
-Keep the normal xemu machine, firmware, disk image, and other launch arguments
-unchanged. If the frontend or packaging wrapper does not forward QEMU arguments,
-run the equivalent command through the project's normal QEMU launch path rather
-than changing the Xbox machine's default accelerator.
+For WHPX on Windows:
 
-To force the portable fallback:
-
-```powershell
-xemu.exe -accel tcg
+```toml
+[sys]
+cpu_accel = "whpx"
 ```
+
+The xemu frontend translates this to
+`-accel whpx,kernel-irqchip=off`. Disabling the hypervisor irqchip keeps
+interrupt-controller emulation in QEMU, which is the conservative path for the
+Xbox's legacy PIC/APIC wiring and avoids relying on Windows 10's problematic
+hypervisor PIC wake-up behavior.
+
+For a forced software fallback:
+
+```toml
+[sys]
+cpu_accel = "tcg"
+```
+
+An explicit command-line `-accel` or `-machine accel=...` argument overrides
+the saved setting. The setting defaults to `auto`, so existing configurations
+continue to use QEMU's normal default unless the user opts in.
 
 Do not use `-cpu host`: the guest CPU must remain the Xbox Pentium III model,
 not the host Pentium Gold model.
@@ -75,9 +90,10 @@ not the host Pentium Gold model.
 WHPX is not yet considered a supported Xbox acceleration mode. QEMU documents
 limitations that must be tested against the Xbox machine:
 
-1. Legacy PIC interrupt delivery can fail to wake a guest from HLT on Windows
-   10 with WHPX. The Xbox machine has legacy interrupt-controller behavior, so
-   boot and interrupt-driven workloads must be tested before relying on WHPX.
+1. The QEMU 10.2 WHPX backend in this fork enables the hypervisor irqchip by
+   default. The xemu setting explicitly disables it, leaving interrupt
+   controllers in QEMU. This is a compatibility mitigation, not proof that all
+   Xbox interrupt paths work under WHPX.
 2. WHPX's x86 emulation path has limitations for MMIO accesses performed using
    MMX, SSE, or AVX instructions. Xbox device MMIO paths must be audited and
    exercised.
@@ -91,6 +107,8 @@ compatibility suite passes on supported Windows hosts.
 ## Validation checklist
 
 - [ ] Build summary reports WHPX support enabled.
+- [ ] The saved `sys.cpu_accel` setting is parsed and passed to QEMU.
+- [ ] Explicit command-line accelerator options take precedence.
 - [ ] xemu starts with `-accel whpx` and reports WHPX as the active accelerator.
 - [ ] The guest still sees the Pentium III-compatible Xbox CPU.
 - [ ] BIOS/boot ROM execution reaches the dashboard.
