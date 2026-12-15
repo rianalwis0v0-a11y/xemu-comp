@@ -69,15 +69,30 @@ For a forced software fallback, set it to:
 cpu_accel = "tcg"
 ```
 
+For a one-time launch override on Windows, use:
+
+```powershell
+xemu.exe --ncpuemu
+```
+
+This flag removes itself before QEMU argument parsing and forces
+`-accel whpx,kernel-irqchip=off`, bypassing QEMU's software TCG CPU backend.
+The guest CPU is still executed; WHPX uses Windows hardware virtualization
+rather than eliminating CPU execution or passing the host CPU model through.
+The flag fails on non-Windows builds and rejects conflicting explicit QEMU
+accelerator options. It takes precedence over the saved `cpu_accel` setting.
+
 The xemu frontend translates WHPX to
 `-accel whpx,kernel-irqchip=off`. Disabling the hypervisor irqchip keeps
 interrupt-controller emulation in QEMU, which is the conservative path for the
 Xbox's legacy PIC/APIC wiring and avoids relying on Windows 10's problematic
 hypervisor PIC wake-up behavior.
 
-An explicit command-line `-accel` or `-machine accel=...` argument overrides
-the saved setting. The setting defaults to `auto`, so existing configurations
-continue to use QEMU's normal default unless the user opts in.
+An explicit QEMU command-line `-accel` or `-machine accel=...` argument
+overrides the saved setting. The xemu-specific `--ncpuemu` flag is a separate
+explicit request for WHPX and rejects conflicting QEMU accelerator arguments.
+The setting defaults to `auto`, so existing configurations continue to use
+QEMU's normal default unless the user opts in.
 
 Do not use `-cpu host`: the guest CPU must remain the Xbox Pentium III model,
 not the host Pentium Gold model.
