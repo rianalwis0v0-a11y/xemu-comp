@@ -107,7 +107,7 @@ compatibility suite passes on supported Windows hosts.
 - [ ] Build summary reports WHPX support enabled.
 - [ ] The saved `sys.cpu_accel` setting is parsed and passed to QEMU.
 - [ ] Explicit command-line accelerator options take precedence.
-- [ ] xemu starts with `-accel whpx` and reports WHPX as the active accelerator.
+- [ ] xemu starts with `sys.cpu_accel = "whpx"` and reports WHPX as operational.
 - [ ] The guest still sees the Pentium III-compatible Xbox CPU.
 - [ ] BIOS/boot ROM execution reaches the dashboard.
 - [ ] HLT wake-up and timer/IRQ delivery work.
