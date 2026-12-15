@@ -74,6 +74,10 @@ jobs:
           #        failure and have llvm toolchain generate PDB directly.
           opts=()
         fi
+        if [[ "${{ matrix.arch }}" == "x86_64" ]]; then
+          # Ensure the Windows x86_64 artifact actually contains WHPX support.
+          opts+=( -Dwhpx=enabled )
+        fi
         echo "XEMU_BUILD_OPTIONS=${opts[*]}" >> "$GITHUB_ENV"
     - name: Compile
       run: ./build.sh -p win64-cross ${XEMU_BUILD_OPTIONS}
