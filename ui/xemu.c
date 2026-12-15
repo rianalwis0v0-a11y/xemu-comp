@@ -1308,7 +1308,7 @@ static void xemu_configure_cpu_accelerator(void)
 #ifdef _WIN32
         accel = "whpx,kernel-irqchip=off";
 #else
-        error_report("WHPX CPU acceleration is only available on Windows.");
+        fprintf(stderr, "WHPX CPU acceleration is only available on Windows.\n");
         exit(EXIT_FAILURE);
 #endif
         break;
