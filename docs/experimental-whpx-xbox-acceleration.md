@@ -50,33 +50,30 @@ change is required.
 
 ## Select the accelerator in xemu
 
-The fork now has a persisted setting in `xemu.toml`. Under the `[sys]`
-section, set one of:
+The fork now has a persisted setting in `xemu.toml`. Add the following key
+to the existing `[sys]` section (do not create a second `[sys]` table):
 
 ```toml
-[sys]
 cpu_accel = "auto" # QEMU's normal default (TCG on this build)
 ```
 
-For WHPX on Windows:
+For WHPX on Windows, change the value to:
 
 ```toml
-[sys]
 cpu_accel = "whpx"
 ```
 
-The xemu frontend translates this to
+For a forced software fallback, set it to:
+
+```toml
+cpu_accel = "tcg"
+```
+
+The xemu frontend translates WHPX to
 `-accel whpx,kernel-irqchip=off`. Disabling the hypervisor irqchip keeps
 interrupt-controller emulation in QEMU, which is the conservative path for the
 Xbox's legacy PIC/APIC wiring and avoids relying on Windows 10's problematic
 hypervisor PIC wake-up behavior.
-
-For a forced software fallback:
-
-```toml
-[sys]
-cpu_accel = "tcg"
-```
 
 An explicit command-line `-accel` or `-machine accel=...` argument overrides
 the saved setting. The setting defaults to `auto`, so existing configurations
@@ -106,6 +103,7 @@ compatibility suite passes on supported Windows hosts.
 
 ## Validation checklist
 
+- [ ] Windows x86_64 CI build configures with `-Dwhpx=enabled`.
 - [ ] Build summary reports WHPX support enabled.
 - [ ] The saved `sys.cpu_accel` setting is parsed and passed to QEMU.
 - [ ] Explicit command-line accelerator options take precedence.
