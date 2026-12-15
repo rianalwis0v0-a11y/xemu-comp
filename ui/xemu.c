@@ -1258,6 +1258,75 @@ type_init(register_xemu_display);
 int gArgc;
 char **gArgv;
 
+/*
+ * Honor the CPU accelerator selected in xemu.toml unless the caller supplied
+ * an explicit QEMU accelerator on the command line. WHPX is configured with
+ * the hypervisor irqchip disabled: the Xbox machine relies on legacy PC
+ * interrupt routing, and the emulated QEMU irqchip is the compatibility path.
+ */
+static bool qemu_accel_option_present(void)
+{
+    for (int i = 1; i < gArgc; i++) {
+        const char *arg = gArgv[i];
+
+        if (!arg) {
+            continue;
+        }
+        if (g_str_equal(arg, "-accel") ||
+            g_str_has_prefix(arg, "-accel=")) {
+            return true;
+        }
+        if (g_str_equal(arg, "-machine") || g_str_equal(arg, "-M")) {
+            if (i + 1 < gArgc && gArgv[i + 1] &&
+                strstr(gArgv[i + 1], "accel=")) {
+                return true;
+            }
+        }
+        if ((g_str_has_prefix(arg, "-machine=") ||
+             g_str_has_prefix(arg, "-M=")) && strstr(arg, "accel=")) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void xemu_configure_cpu_accelerator(void)
+{
+    const char *accel = NULL;
+
+    if (qemu_accel_option_present()) {
+        fprintf(stderr, "CPU accelerator: command-line override\n");
+        return;
+    }
+
+    switch (g_config.sys.cpu_accel) {
+    case CONFIG_SYS_CPU_ACCEL_TCG:
+        accel = "tcg";
+        break;
+    case CONFIG_SYS_CPU_ACCEL_WHPX:
+#ifdef _WIN32
+        accel = "whpx,kernel-irqchip=off";
+#else
+        error_report("WHPX CPU acceleration is only available on Windows.");
+        exit(EXIT_FAILURE);
+#endif
+        break;
+    case CONFIG_SYS_CPU_ACCEL_AUTO:
+    default:
+        return;
+    }
+
+    char **args = g_new0(char *, gArgc + 3);
+    memcpy(args, gArgv, sizeof(char *) * gArgc);
+    args[gArgc] = g_strdup("-accel");
+    args[gArgc + 1] = g_strdup(accel);
+    gArgv = args;
+    gArgc += 2;
+
+    fprintf(stderr, "CPU accelerator selected by xemu settings: %s\n", accel);
+}
+
 static void *qemu_main(void *opaque)
 {
     qemu_init(gArgc, gArgv);
@@ -1391,6 +1460,7 @@ int main(int argc, char **argv)
         exit(1);
     }
     atexit(xemu_settings_save);
+    xemu_configure_cpu_accelerator();
 
 #ifdef _WIN32
     if (g_config.display.setup_nvidia_profile) {
